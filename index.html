@@ -6,6 +6,8 @@
     <title>Generador Carta Descriptiva - Centro de Salud</title>
     <!-- Librería HTML2PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Carlito: mismas medidas que Calibri, para teléfonos y tablets que no la tienen -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap">
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -234,6 +236,55 @@
         .qr-container img { width: 100%; height: 100%; object-fit: contain; background-color: white;}
         
         .nota { font-size: 7.5pt; margin-top: 6px; }
+
+        /* =========================================
+           VERSIÓN TELÉFONO Y TABLET
+           (no afecta la vista en computadora)
+           ========================================= */
+        @media (pointer: coarse), (max-width: 1024px) {
+            html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+            body {
+                flex-direction: column;
+                height: auto;
+                overflow: visible;
+                padding: 10px 10px calc(90px + env(safe-area-inset-bottom));
+            }
+            #editor-panel { width: 100%; height: auto; overflow: visible; padding: 15px; }
+            /* 16px evita que iPhone/iPad hagan zoom al tocar un campo */
+            input, select, textarea { font-size: 16px; min-width: 0; }
+            .grid-2 > *, .grid-4 > * { min-width: 0; }
+            .grid-2 .form-group, .grid-4 .form-group {
+                display: flex; flex-direction: column; justify-content: flex-end;
+            }
+
+            /* Botón siempre visible en la parte inferior */
+            #btn-guardar {
+                position: fixed;
+                left: 10px;
+                right: 10px;
+                bottom: calc(10px + env(safe-area-inset-bottom));
+                width: auto;
+                margin: 0;
+                z-index: 10;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+            }
+
+            /* Vista previa ajustada al ancho de la pantalla */
+            #preview-wrapper {
+                width: 100%;
+                flex-shrink: 0;
+                padding: 10px;
+                overflow: hidden;
+                text-align: left;
+            }
+            #scale-container { display: block; width: 27.94cm; transform-origin: top left; }
+            #documento-pdf { font-family: Calibri, Carlito, Arial, sans-serif; }
+        }
+
+        @media (max-width: 600px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .grid-4 { grid-template-columns: 1fr 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -531,6 +582,7 @@
                 <!-- FIRMAS ALINEADAS -->
                 <div class="footer-signatures">
                     <div class="signature-text" style="width: 35%;">
+                        LIC. CARLOS DANIEL AGUILERA GARCIA<br>
                         RESPONSABLE DE LA INFORMACIÓN NOMBRE, CARGO Y FIRMA
                     </div>
                     
@@ -644,25 +696,58 @@
                 jsPDF:        { unit: 'cm', format: [27.94, 21.59], orientation: 'landscape' }
             };
 
+            // En teléfono y tablet la página se desplaza; sin esto el PDF sale en blanco
+            if (vistaMovil.matches) {
+                opt.html2canvas.scrollX = 0;
+                opt.html2canvas.scrollY = 0;
+            }
+
             // Un pequeño retraso para asegurar que el navegador aplicó el scale(1)
             setTimeout(() => {
                 html2pdf().set(opt).from(elemento).save().then(() => {
                     // Restauramos la interfaz al terminar
-                    container.style.transform = "scale(0.75)";
+                    container.style.transform = "";
+                    ajustarVista();
                     boton.textContent = "Guardar como PDF";
                     boton.disabled = false;
                 }).catch(error => {
                     console.error("Error al generar: ", error);
                     alert("Ocurrió un error. Si usas imágenes locales, verifica no tener restricciones en tu navegador.");
-                    container.style.transform = "scale(0.75)";
+                    container.style.transform = "";
+                    ajustarVista();
                     boton.textContent = "Guardar como PDF";
                     boton.disabled = false;
                 });
             }, 150);
         }
 
+        /* AJUSTE DE LA VISTA PREVIA EN TELÉFONO Y TABLET */
+        const vistaMovil = window.matchMedia('(pointer: coarse), (max-width: 1024px)');
+
+        function ajustarVista() {
+            const wrapper = document.getElementById('preview-wrapper');
+            const container = document.getElementById('scale-container');
+
+            // En computadora se usa el diseño original definido en el CSS
+            if (!vistaMovil.matches) {
+                container.style.transform = '';
+                wrapper.style.height = '';
+                return;
+            }
+
+            const disponible = wrapper.clientWidth - 20;
+            const escala = Math.min(1, disponible / container.offsetWidth);
+            const sobrante = disponible - container.offsetWidth * escala;
+            container.style.transform = `translateX(${sobrante / 2}px) scale(${escala})`;
+            wrapper.style.height = (container.offsetHeight * escala + 20) + 'px';
+        }
+
+        window.addEventListener('resize', ajustarVista);
+        window.addEventListener('load', ajustarVista);
+
         // Iniciar
         updateView();
+        ajustarVista();
     </script>
 </body>
 </html>
